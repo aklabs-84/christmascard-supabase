@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="크리스마스 트리를 중심으로 여러 사람이 카드를 만들고 공유할 수 있는 인터랙티브 웹 애플리케이션">
+    <title>Christmas Tree Card - 크리스마스 트리 카드</title>
+
+    <!-- External CSS Libraries -->
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Cute+Font&family=Gamja+Flower&family=Sunflower:wght@300;500;700&family=Jua&display=swap" rel="stylesheet">
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Background animations container -->
+    <div id="background-animations"></div>
+    <div class="audio-wrapper">
+        <button id="audio-toggle" class="audio-toggle-btn">BGM 설정</button>
+        <div class="audio-controls hidden" id="audio-controls">
+            <button id="audio-play">재생</button>
+            <button id="audio-pause">일시정지</button>
+            <button id="audio-mute">음소거</button>
+            <input type="range" id="audio-volume" min="0" max="1" step="0.01" value="0.3" title="음량">
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loading-overlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">로딩 중...</div>
+    </div>
+
+    <!-- Main Tree View -->
+    <div id="tree-view" class="view active">
+        <!-- Fixed Header -->
+        <header class="main-header">
+            <div class="header-content">
+                <div class="header-title">
+                    <h1>🎄 Christmas Tree Card 🎄</h1>
+                    <p>메시지를 적으면 바로 트리에 달려요. 오브제를 눌러 크게 보세요!</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-primary" onclick="app.openCardEditor()">
+                        <i class="fas fa-plus"></i> 메시지 달기
+                    </button>
+                    <button class="btn btn-gold" onclick="app.openMyCards()">
+                        <i class="fas fa-folder"></i> 내 메시지 찾기
+                    </button>
+                    <button class="btn btn-secondary" onclick="app.randomizeAllPositions()">
+                        <i class="fas fa-random"></i> 위치 랜덤 변경
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <div class="main-content">
+            <div class="tree-layout">
+            <div class="tree-container" id="tree-container">
+                <div class="tree-pagination">
+                    <button class="pagination-btn" id="tree-prev-btn" onclick="app.changeTreePage(-1)">
+                        <i class="fas fa-chevron-left"></i>
+                    </button>
+                    <span class="pagination-info" id="tree-page-info">1 / 1</span>
+                    <button class="pagination-btn" id="tree-next-btn" onclick="app.changeTreePage(1)">
+                        <i class="fas fa-chevron-right"></i>
+                    </button>
+                </div>
+                <div class="christmas-tree" id="christmas-tree">
+                    <!-- Tree will be rendered here -->
+                </div>
+            </div>
+
+            <div class="card-list-panel" id="card-list-panel">
+                <h3>🎁 카드 목록</h3>
+                <div class="card-list-content" id="card-list-content">
+                    <p class="empty-message">아직 작성된 카드가 없습니다</p>
+                </div>
+                <div class="list-pagination" id="list-pagination">
+                    <button class="pagination-btn" id="list-prev-btn" onclick="app.changeListPage(-1)">
+                        <i class="fas fa-chevron-left"></i>
+                    </button>
+                    <span class="pagination-info" id="list-page-info">1 / 1</span>
+                    <button class="pagination-btn" id="list-next-btn" onclick="app.changeListPage(1)">
+                        <i class="fas fa-chevron-right"></i>
+                    </button>
+                </div>
+            </div>
+            </div>
+        </div>
+
+        <!-- Mobile Card List Toggle Button -->
+        <button class="mobile-card-toggle" id="mobile-card-toggle" onclick="app.toggleMobileCardList()">
+            <i class="fas fa-list"></i> 카드 목록
+            <span class="badge" id="mobile-card-count">0</span>
+        </button>
+
+        <!-- Mobile Card List Overlay -->
+        <div class="mobile-card-overlay" id="mobile-card-overlay">
+            <div class="mobile-card-header">
+                <h3>🎁 카드 목록</h3>
+                <button class="mobile-card-close" onclick="app.toggleMobileCardList()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="mobile-card-list" id="mobile-card-list">
+                <p class="empty-message">아직 작성된 카드가 없습니다</p>
+            </div>
+            <div class="mobile-card-pagination">
+                <button class="pagination-btn" onclick="app.changeListPage(-1)">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+                <span class="pagination-info" id="mobile-list-page-info">1 / 1</span>
+                <button class="pagination-btn" onclick="app.changeListPage(1)">
+                    <i class="fas fa-chevron-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 메시지 달기 / 수정 창 -->
+    <div class="modal" id="message-modal">
+        <div class="modal-content" style="max-width: 460px;">
+            <button class="modal-close" onclick="app.closeCardEditor()" aria-label="닫기">
+                <i class="fas fa-times"></i>
+            </button>
+            <h2 id="message-modal-title" style="margin-bottom: 1rem;">🎄 메시지 달기</h2>
+            <div class="form-group">
+                <label for="author-name">이름 *</label>
+                <input type="text" id="author-name" maxlength="30" placeholder="이름을 입력하세요">
+            </div>
+            <div class="form-group">
+                <label for="card-message">메시지 * <span id="message-count" style="font-size:0.85rem;opacity:0.7;">0/100</span></label>
+                <textarea id="card-message" maxlength="100" rows="4" placeholder="트리에 달고 싶은 메시지를 적어주세요" style="width:100%;resize:vertical;"></textarea>
+            </div>
+            <div class="form-group">
+                <label for="ornament-type">오브제 *</label>
+                <select id="ornament-type">
+                    <option value="star">⭐ 별</option>
+                    <option value="snowman">⛄ 눈사람</option>
+                    <option value="gift">🎁 선물상자</option>
+                    <option value="bauble">🔴 장식볼</option>
+                    <option value="candy-cane">🍭 사탕지팡이</option>
+                    <option value="bell">🔔 종</option>
+                    <option value="snowflake">❄️ 눈송이</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="card-password" id="card-password-label">비밀번호 * (4자 이상)</label>
+                <input type="password" id="card-password" maxlength="50" placeholder="나중에 수정·삭제할 때 필요해요" autocomplete="off">
+                <p style="font-size:0.85rem;opacity:0.75;margin-top:0.4rem;">🔑 비밀번호로 수정·삭제할 수 있어요. 꼭 기억해 주세요!</p>
+            </div>
+            <div class="action-buttons mt-3">
+                <button class="btn btn-primary" id="message-submit" onclick="app.saveCard()">
+                    <i class="fas fa-check"></i> 트리에 달기
+                </button>
+                <button class="btn btn-secondary" onclick="app.closeCardEditor()">취소</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card Detail Modal -->
+    <div class="modal" id="card-detail-modal">
+        <div class="modal-content">
+            <button class="modal-close" onclick="app.closeCardDetail()">
+                <i class="fas fa-times"></i>
+            </button>
+            <div id="card-detail-content">
+                <!-- Card content will be rendered here -->
+            </div>
+            <div class="action-buttons mt-3" style="justify-content:center;flex-wrap:wrap;">
+                <button class="btn btn-secondary" onclick="app.editCard()">
+                    <i class="fas fa-pen"></i> 수정
+                </button>
+                <button class="btn btn-primary" onclick="app.deleteCard()">
+                    <i class="fas fa-trash"></i> 삭제
+                </button>
+                <button class="btn btn-gold" onclick="app.shareCard()">
+                    <i class="fas fa-share"></i> 공유
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- My Cards Modal -->
+    <div class="modal" id="my-cards-modal">
+        <div class="modal-content">
+            <button class="modal-close" onclick="app.closeMyCards()">
+                <i class="fas fa-times"></i>
+            </button>
+            <h2 class="text-center mb-3" style="color: var(--christmas-red);">내 카드 관리</h2>
+            <div class="form-group">
+                <label>작성자 이름으로 검색</label>
+                <input type="text" id="search-author-name" placeholder="이름을 입력하세요">
+                <button class="btn btn-primary mt-1" onclick="app.searchMyCards()">
+                    <i class="fas fa-search"></i> 검색
+                </button>
+            </div>
+            <div id="my-cards-list" class="mt-3">
+                <!-- Cards list will be rendered here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Crop Overlay (not used on tree page, kept to satisfy shared script) -->
+    <div id="crop-overlay" class="crop-overlay hidden">
+        <div class="crop-controls">
+            <h3 style="color: var(--christmas-gold); margin-bottom: 1rem;">스티커 자르기</h3>
+            <p style="color: white; margin-bottom: 1rem;">자르기 영역을 조절하세요</p>
+            <div style="display: flex; gap: 0.5rem;">
+                <button class="btn btn-primary" onclick="app.applyCrop()">
+                    <i class="fas fa-check"></i> 적용
+                </button>
+                <button class="btn btn-secondary" onclick="app.cancelCrop()">
+                    <i class="fas fa-times"></i> 취소
+                </button>
+            </div>
+        </div>
+        <div id="crop-container" class="crop-container">
+            <!-- Image and crop box will be added here -->
+        </div>
+    </div>
+
+    <!-- External JavaScript Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/interactjs@1.10.19/dist/interact.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <!-- Configuration (load before app.js) -->
+    <script src="config.js"></script>
+
+    <!-- Custom JavaScript -->
+    <script src="app.js"></script>
+</body>
+</html>
