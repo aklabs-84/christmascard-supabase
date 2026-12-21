@@ -153,6 +153,8 @@ const Dialog = {
 
 // 트리 불 켜기 목표 (메시지 이만큼 모이면 트리가 환하게 켜진다)
 const TREE_GOAL = 30;
+// 같은 기기에서 메시지를 또 달 수 있기까지 기다리는 시간
+const POST_COOLDOWN_MS = 30 * 1000;
 
 // 이 기기에서 쓴 메시지 번호 (오늘의 선물에서 내 글은 빼기 위해) / 오늘의 선물 기록
 const Mine = {
@@ -2869,6 +2871,12 @@ const app = {
             return;
         }
         if (this._saving) return;
+        if (!editingId) {
+            let last = 0;
+            try { last = Number(localStorage.getItem('lastPostAt') || 0); } catch (e) {}
+            const wait = Math.ceil((POST_COOLDOWN_MS - (Date.now() - last)) / 1000);
+            if (wait > 0) { ToastManager.show(`잠시 뒤에 또 달 수 있어요 (${wait}초)`, 'warning'); return; }
+        }
         this._saving = true;
 
         try {
@@ -2896,13 +2904,15 @@ const app = {
                 cardData: { message }
             });
             Mine.add(id);
+            try { localStorage.setItem('lastPostAt', String(Date.now())); } catch (e) {}
             this.closeCardEditor();
             await this.loadCards();
             ToastManager.show('트리에 달렸어요! 🎉', 'success');
             this.highlightOrnament(id);
         } catch (error) {
             console.error('Error saving card:', error);
-            ToastManager.show('저장에 실패했습니다. 잠시 후 다시 시도해주세요', 'error');
+            const tooMany = error && /too_many/i.test(String(error.message || ''));
+            ToastManager.show(tooMany ? '지금 메시지가 몰리고 있어요. 1분 뒤에 다시 달아 주세요' : '저장에 실패했습니다. 잠시 후 다시 시도해주세요', tooMany ? 'warning' : 'error');
         } finally {
             LoadingManager.hide();
             this._saving = false;
