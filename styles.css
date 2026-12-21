@@ -252,7 +252,7 @@ body {
 /* Main Content Area */
 .main-content {
     position: fixed;
-    top: 80px;
+    top: calc(var(--header-h, 80px) + 12px);
     left: 0;
     right: 0;
     bottom: 0;
@@ -1323,7 +1323,7 @@ input[type="color"] {
 
     /* Main content adjustments */
     .main-content {
-        top: 135px;
+        top: calc(var(--header-h, 135px) + 8px);
     }
 
     .tree-layout {

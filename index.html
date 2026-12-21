@@ -274,5 +274,14 @@
 
     <!-- Custom JavaScript -->
     <script src="app.js"></script>
+<script>
+// 배너 높이가 바뀌어도(진행 막대·버튼 줄바꿈) 본문이 배너에 붙지 않게 자동으로 맞춘다
+(function(){
+  var hd=document.querySelector('.main-header'); if(!hd) return;
+  function set(){ document.documentElement.style.setProperty('--header-h', hd.offsetHeight+'px'); }
+  set(); window.addEventListener('resize',set);
+  if(window.ResizeObserver) new ResizeObserver(set).observe(hd);
+})();
+</script>
 </body>
 </html>
