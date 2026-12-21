@@ -46,10 +46,17 @@
                 <div class="header-title">
                     <h1>🎄 크리스마스 메시지 트리 🎄</h1>
                     <p>메시지를 적으면 바로 트리에 달려요. 오브제를 눌러 크게 보세요!</p>
+                    <div class="goal-wrap" aria-label="트리 불 켜기 진행">
+                        <div class="goal-track"><div id="goal-fill" class="goal-fill"></div></div>
+                        <span id="goal-text" class="goal-text">트리 불 켜기</span>
+                    </div>
                 </div>
                 <div class="header-actions">
                     <button class="btn btn-primary" onclick="app.openCardEditor()">
                         <i class="fas fa-plus"></i> 메시지 달기
+                    </button>
+                    <button class="btn btn-gift" onclick="app.openGift()">
+                        <i class="fas fa-gift"></i> 오늘의 선물
                     </button>
                     <button class="btn btn-gold" onclick="app.openMyCards()">
                         <i class="fas fa-folder"></i> 내 메시지 찾기
@@ -127,6 +134,19 @@
     </div>
 
     <!-- 메시지 달기 / 수정 창 -->
+    <!-- 오늘의 선물 -->
+    <div class="modal" id="gift-modal" style="z-index:1050;">
+        <div class="modal-content gift-box-wrap" role="dialog" aria-modal="true" aria-label="오늘의 선물">
+            <button class="modal-close" onclick="app.closeGift()" aria-label="닫기"><i class="fas fa-times"></i></button>
+            <h2>🎁 오늘의 선물</h2>
+            <button type="button" id="gift-box" class="gift-box" onclick="app.unwrapGift()" aria-label="선물 열기">
+                <span class="gift-lid"></span><span class="gift-body"></span><span class="gift-ribbon-v"></span>
+            </button>
+            <p id="gift-hint" class="gift-hint">선물을 눌러 열어 보세요</p>
+            <div id="gift-reveal" class="gift-reveal hidden"></div>
+        </div>
+    </div>
+
     <!-- 앱 안 팝업창 (확인/비밀번호 입력) -->
     <div class="modal" id="dialog-modal" style="z-index:1100;">
         <div class="modal-content dialog-box" role="dialog" aria-modal="true" aria-labelledby="dialog-title">

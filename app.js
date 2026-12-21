@@ -151,6 +151,20 @@ const Dialog = {
     confirm(opts) { return this.open(opts); }
 };
 
+// 트리 불 켜기 목표 (메시지 이만큼 모이면 트리가 환하게 켜진다)
+const TREE_GOAL = 30;
+
+// 이 기기에서 쓴 메시지 번호 (오늘의 선물에서 내 글은 빼기 위해) / 오늘의 선물 기록
+const Mine = {
+    ids() { try { return JSON.parse(localStorage.getItem('myCardIds') || '[]'); } catch (e) { return []; } },
+    add(id) { try { const a = this.ids(); if (!a.includes(id)) { a.push(id); localStorage.setItem('myCardIds', JSON.stringify(a.slice(-200))); } } catch (e) {} }
+};
+const Gift = {
+    today() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); },
+    get() { try { const g = JSON.parse(localStorage.getItem('giftToday') || 'null'); return g && g.date === this.today() ? g : null; } catch (e) { return null; } },
+    set(id) { try { localStorage.setItem('giftToday', JSON.stringify({ date: this.today(), id })); } catch (e) {} }
+};
+
 class ToastManager {
     static show(message, type = 'info') {
         const container = document.getElementById('toast-container');
@@ -1260,7 +1274,73 @@ const app = {
         });
     },
 
+    updateGoal() {
+        const n = this.cards ? this.cards.length : 0;
+        const ratio = Math.min(1, n / TREE_GOAL);
+        const bar = document.getElementById('goal-fill'), txt = document.getElementById('goal-text');
+        if (bar) bar.style.width = (ratio * 100) + '%';
+        if (txt) txt.textContent = n >= TREE_GOAL ? `🎉 트리에 불이 모두 켜졌어요! (${n}개)` : `트리 불 켜기 ${n} / ${TREE_GOAL}`;
+        const tree = document.getElementById('christmas-tree');
+        if (tree) {
+            tree.style.setProperty('--lit', ratio.toFixed(2));
+            tree.classList.toggle('fully-lit', n >= TREE_GOAL);
+        }
+        if (n >= TREE_GOAL && this._goalReady) {
+            let done = false;
+            try { done = localStorage.getItem('goalCelebrated') === '1'; localStorage.setItem('goalCelebrated', '1'); } catch (e) {}
+            if (!done) ToastManager.show('🎄 목표 달성! 트리에 불이 모두 켜졌어요', 'success');
+        }
+        this._goalReady = true;
+    },
+
+    async openGift() {
+        const modal = document.getElementById('gift-modal');
+        const box = document.getElementById('gift-box');
+        const reveal = document.getElementById('gift-reveal');
+        const hint = document.getElementById('gift-hint');
+        const done = Gift.get();
+        let card = null;
+        if (done) {
+            card = (this.cards || []).find(c => c.id === done.id) || null;
+        } else {
+            const mine = Mine.ids();
+            const pool = (this.cards || []).filter(c => !mine.includes(c.id));
+            if (pool.length === 0) { ToastManager.show('아직 열어 볼 선물이 없어요. 친구에게 트리를 알려 주세요!', 'info'); return; }
+            card = pool[Math.floor(Math.random() * pool.length)];
+        }
+        if (!card) { ToastManager.show('오늘의 선물은 이미 열었어요. 내일 또 만나요! 🎁', 'info'); return; }
+
+        this._gift = card;
+        box.classList.remove('open');
+        reveal.classList.add('hidden');
+        reveal.innerHTML = '';
+        hint.textContent = done ? '오늘 열었던 선물이에요' : '선물을 눌러 열어 보세요';
+        hint.classList.remove('hidden');
+        modal.classList.add('active');
+        if (done) this.unwrapGift();
+    },
+
+    async unwrapGift() {
+        const card = this._gift;
+        const box = document.getElementById('gift-box');
+        if (!card || box.classList.contains('open')) return;
+        box.classList.add('open');
+        document.getElementById('gift-hint').classList.add('hidden');
+        try {
+            if (!card.cardData) card.cardData = (await this.sheetsHandler.getCardData(card.id)) || {};
+        } catch (e) { card.cardData = {}; }
+        Gift.set(card.id);
+        const msg = (card.cardData && card.cardData.message) || '(내용을 불러오지 못했어요)';
+        const reveal = document.getElementById('gift-reveal');
+        const icon = CONFIG.ORNAMENT_TYPES[card.ornamentType] || '🎁';
+        reveal.innerHTML = `<div class="gift-from">${icon} ${Utils.esc(card.authorName)}님이 보낸 선물</div><div class="gift-msg">${Utils.esc(msg)}</div><div class="gift-again">오늘의 선물은 하루에 한 번! 내일 또 열어 보세요 🎁</div>`;
+        setTimeout(() => reveal.classList.remove('hidden'), 450);
+    },
+
+    closeGift() { document.getElementById('gift-modal').classList.remove('active'); },
+
     renderCardList() {
+        this.updateGoal();
         const cardListContent = document.getElementById('card-list-content');
         const mobileCardList = document.getElementById('mobile-card-list');
         const mobileCardCount = document.getElementById('mobile-card-count');
@@ -2761,6 +2841,7 @@ const app = {
                 cardType: 'normal', url: null,
                 cardData: { message }
             });
+            Mine.add(id);
             this.closeCardEditor();
             await this.loadCards();
             ToastManager.show('트리에 달렸어요! 🎉', 'success');

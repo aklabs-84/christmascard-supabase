@@ -1489,3 +1489,34 @@ input[type="color"] {
 /* 목록의 메시지 미리보기 */
 .card-list-item-preview { color: rgba(255,255,255,0.85); font-size: 0.9rem; line-height: 1.5; margin: 0.25rem 0 0.6rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all; }
 .card-list-item-preview:empty { display: none; }
+
+/* ---- 트리 불 켜기 진행 막대 ---- */
+.goal-wrap { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.4rem; }
+.goal-track { flex: 0 0 150px; height: 10px; background: rgba(255,255,255,0.18); border-radius: 6px; overflow: hidden; }
+.goal-fill { height: 100%; width: 0; background: linear-gradient(90deg, #ffd700, #ffb347); border-radius: 6px; transition: width 0.8s ease; box-shadow: 0 0 8px rgba(255,215,0,0.7); }
+.goal-text { color: #ffd700; font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+#christmas-tree { filter: drop-shadow(0 0 calc(var(--lit, 0) * 14px) rgba(255, 215, 0, 0.55)); transition: filter 1s; }
+#christmas-tree.fully-lit circle { animation: twinkle 1.2s ease-in-out infinite alternate; }
+#christmas-tree.fully-lit { filter: drop-shadow(0 0 16px rgba(255, 215, 0, 0.8)); }
+@keyframes twinkle { from { opacity: 0.45; } to { opacity: 1; } }
+
+/* ---- 오늘의 선물 ---- */
+.btn-gift { background: linear-gradient(135deg, #ffd700, #ff9f1c); color: #5a1a00; border: none; font-weight: 800; }
+.btn-gift:hover { filter: brightness(1.08); }
+.gift-box-wrap { max-width: 400px; width: 100%; text-align: center; }
+.gift-box-wrap h2 { color: #1a1a2e; margin: 0 0 0.8rem; font-size: 1.3rem; }
+.gift-box { position: relative; display: block; width: 140px; height: 130px; margin: 0.5rem auto 0.4rem; background: none; border: none; cursor: pointer; }
+.gift-body { position: absolute; left: 10px; right: 10px; bottom: 0; height: 80px; background: #c41e3a; border-radius: 6px; }
+.gift-lid { position: absolute; left: 0; right: 0; top: 22px; height: 30px; background: #a01830; border-radius: 6px; z-index: 2; transition: transform 0.5s ease, opacity 0.5s; }
+.gift-ribbon-v { position: absolute; left: 62px; width: 16px; top: 22px; bottom: 0; background: #ffd700; z-index: 3; transition: opacity 0.4s; }
+.gift-box::before { content: ''; position: absolute; left: 10px; right: 10px; bottom: 32px; height: 14px; background: #ffd700; z-index: 3; transition: opacity 0.4s; }
+.gift-box:not(.open) { animation: giftWiggle 1.6s ease-in-out infinite; }
+.gift-box.open .gift-lid { transform: translateY(-50px) rotate(-14deg); opacity: 0; }
+.gift-box.open .gift-ribbon-v, .gift-box.open::before { opacity: 0; }
+@keyframes giftWiggle { 0%,100% { transform: rotate(0); } 20% { transform: rotate(-4deg); } 40% { transform: rotate(4deg); } 60% { transform: rotate(0); } }
+.gift-hint { color: #666; font-size: 0.95rem; margin: 0.3rem 0 0; }
+.gift-reveal { margin-top: 0.8rem; animation: fadeIn 0.5s ease-out; }
+.gift-from { color: #c41e3a; font-weight: 800; margin-bottom: 0.5rem; }
+.gift-msg { background: #fff8e1; border: 2px dashed #ffb347; border-radius: 12px; padding: 1rem; color: #222; font-size: 1.05rem; line-height: 1.7; white-space: pre-wrap; word-break: break-all; }
+.gift-again { color: #777; font-size: 0.85rem; margin-top: 0.8rem; }
+@media (max-width: 640px) { .goal-wrap { flex-wrap: wrap; } .goal-track { flex: 1 1 100px; } }
