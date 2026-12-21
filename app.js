@@ -170,6 +170,23 @@ class SupabaseHandler {
         return all;
     }
 
+    // 실시간 알림벨: "바뀜" 신호만 받는다 (내용은 안 실림). 끊겼다 돌아와도 onChange를 한 번 부른다
+    subscribeChanges(onChange) {
+        if (this._channel) return;
+        let wasDown = false;
+        this._channel = this.client
+            .channel('christmas-cards', { config: { private: false } })
+            .on('broadcast', { event: 'card_changed' }, () => onChange())
+            .subscribe((status) => {
+                if (status === 'SUBSCRIBED') {
+                    if (wasDown) onChange();
+                    wasDown = false;
+                } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                    wasDown = true;
+                }
+            });
+    }
+
     // 카드 한 장의 내용(글·사진)만 따로 받는다
     async getCardData(cardId) {
         const { data, error } = await this.client.rpc('get_card', { p_id: cardId });
@@ -666,6 +683,7 @@ const app = {
             // 트리 페이지에서만 카드 로드/렌더
             if (!isEditorPage) {
                 await this.loadCards();
+                this.startRealtime();
                 ToastManager.show('크리스마스 트리 카드에 오신 것을 환영합니다! 🎄', 'success');
 
                 // URL 파라미터로 공유된 카드 확인
@@ -704,6 +722,42 @@ const app = {
             } else {
                 ToastManager.show('공유된 카드를 찾을 수 없습니다', 'warning');
             }
+        }
+    },
+
+    // 실시간: 바뀜 신호가 오면 (0.4초 모아서) 목록만 다시 받아 트리를 갱신한다. 보던 페이지는 유지
+    startRealtime() {
+        try {
+            this.sheetsHandler.subscribeChanges(() => {
+                clearTimeout(this._rtTimer);
+                this._rtTimer = setTimeout(() => this.refreshCardsQuietly(), 400);
+            });
+            // 탭이 다시 보일 때 한 번 맞춰 둔다 (절전 등으로 신호를 놓쳤을 수 있음)
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') this.refreshCardsQuietly();
+            });
+        } catch (e) {
+            console.warn('실시간 연결 실패 (새로고침으로 확인 가능):', e);
+        }
+    },
+
+    async refreshCardsQuietly() {
+        if (this._refreshing) { this._refreshAgain = true; return; }
+        this._refreshing = true;
+        try {
+            const fresh = await this.sheetsHandler.loadCards();
+            const sig = (list) => list.map(c => c.id + '|' + c.ornamentType + '|' + c.positionX + '|' + c.positionY).join(',');
+            if (sig(fresh) === sig(this.cards || [])) return; // 달라진 게 없으면 그대로
+            this.cards = fresh;
+            const maxPage = Math.max(1, Math.ceil(fresh.length / this.itemsPerPage));
+            if (this.currentTreePage > maxPage) this.currentTreePage = maxPage;
+            this.renderOrnaments();
+            this.renderCardList();
+        } catch (e) {
+            console.warn('실시간 갱신 실패:', e);
+        } finally {
+            this._refreshing = false;
+            if (this._refreshAgain) { this._refreshAgain = false; this.refreshCardsQuietly(); }
         }
     },
 
