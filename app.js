@@ -159,6 +159,13 @@ const Mine = {
     ids() { try { return JSON.parse(localStorage.getItem('myCardIds') || '[]'); } catch (e) { return []; } },
     add(id) { try { const a = this.ids(); if (!a.includes(id)) { a.push(id); localStorage.setItem('myCardIds', JSON.stringify(a.slice(-200))); } } catch (e) {} }
 };
+// 이 기기에서 이미 누른 반응 (메시지 번호 → {heart:true,...})
+const Reacted = {
+    all() { try { return JSON.parse(localStorage.getItem('reacted') || '{}'); } catch (e) { return {}; } },
+    get(id) { return this.all()[id] || {}; },
+    set(id, k) { try { const a = this.all(); a[id] = Object.assign(a[id] || {}, { [k]: true }); const keys = Object.keys(a); if (keys.length > 300) delete a[keys[0]]; localStorage.setItem('reacted', JSON.stringify(a)); } catch (e) {} },
+    unset(id, k) { try { const a = this.all(); if (a[id]) { delete a[id][k]; localStorage.setItem('reacted', JSON.stringify(a)); } } catch (e) {} }
+};
 const Gift = {
     today() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); },
     get() { try { const g = JSON.parse(localStorage.getItem('giftToday') || 'null'); return g && g.date === this.today() ? g : null; } catch (e) { return null; } },
@@ -263,6 +270,21 @@ class SupabaseHandler {
                     wasDown = true;
                 }
             });
+    }
+
+    // 카드 한 장의 내용 + 반응 숫자를 함께 받는다 (큰 화면을 열 때 한 번)
+    async getCardFull(cardId) {
+        const { data, error } = await this.client.rpc('get_card', { p_id: cardId });
+        if (error) throw error;
+        const r = data && data[0];
+        return r ? { data: r.card_data || {}, reactions: r.reactions || {} } : null;
+    }
+
+    // 반응 누르기 (숫자 1 올리고 새 숫자를 돌려받는다)
+    async react(cardId, kind) {
+        const { data, error } = await this.client.rpc('react_card', { p_id: cardId, p_kind: kind });
+        if (error) throw error;
+        return data;
     }
 
     // 카드 한 장의 내용(글·사진)만 따로 받는다
@@ -1035,10 +1057,12 @@ const app = {
         const content = document.getElementById('card-detail-content');
         const esc = Utils.esc;
 
-        if (!card.cardData) {
+        {
             try {
-                LoadingManager.show('메시지를 여는 중...');
-                card.cardData = (await this.sheetsHandler.getCardData(cardId)) || {};
+                if (!card.cardData) LoadingManager.show('메시지를 여는 중...');
+                const full = await this.sheetsHandler.getCardFull(cardId);
+                if (full) { card.cardData = full.data; card.reactions = full.reactions; }
+                else if (!card.cardData) card.cardData = {};
             } catch (error) {
                 console.error('Error loading card data:', error);
                 ToastManager.show('메시지를 불러오지 못했습니다', 'error');
@@ -1059,9 +1083,39 @@ const app = {
                 <div style="font-size:3rem;line-height:1;margin-bottom:0.5rem;">${icon}</div>
                 <h3 style="font-size: 1.3rem; margin-bottom: 1rem; color: var(--christmas-red);">${esc(card.authorName)}님의 메시지</h3>
                 <p style="font-size:1.5rem;line-height:1.7;white-space:pre-wrap;word-break:break-word;color:#222;padding:1rem;background:#fffaf0;border-radius:12px;">${esc(message) || '(내용이 없어요)'}</p>
+                <div class="reaction-bar" id="reaction-bar">${this.reactionButtonsHtml(card)}</div>
             </div>
         `;
         modal.classList.add('active');
+    },
+
+    reactionButtonsHtml(card) {
+        const mine = Reacted.get(card.id);
+        const r = card.reactions || {};
+        return [['heart', '❤️', '좋아요'], ['star', '⭐', '멋져요'], ['snow', '❄️', '따뜻해요']].map(([k, e, label]) =>
+            `<button type="button" class="reaction-btn${mine[k] ? ' on' : ''}" onclick="app.react('${k}')" aria-label="${label}"><span class="reaction-emoji">${e}</span><span class="reaction-count">${Number(r[k]) || 0}</span></button>`
+        ).join('');
+    },
+
+    async react(kind) {
+        const card = this.currentCard;
+        if (!card) return;
+        if (Reacted.get(card.id)[kind]) { ToastManager.show('이미 눌렀어요 😊', 'info'); return; }
+        card.reactions = Object.assign({ heart: 0, star: 0, snow: 0 }, card.reactions);
+        card.reactions[kind] = (Number(card.reactions[kind]) || 0) + 1;   // 먼저 화면에 반영
+        Reacted.set(card.id, kind);
+        const bar = document.getElementById('reaction-bar');
+        if (bar) bar.innerHTML = this.reactionButtonsHtml(card);
+        try {
+            const fresh = await this.sheetsHandler.react(card.id, kind);
+            if (fresh) { card.reactions = fresh; const b = document.getElementById('reaction-bar'); if (b && this.currentCard === card) b.innerHTML = this.reactionButtonsHtml(card); }
+        } catch (e) {
+            console.error(e);
+            Reacted.unset(card.id, kind);
+            card.reactions[kind] = Math.max(0, card.reactions[kind] - 1);
+            const b = document.getElementById('reaction-bar'); if (b) b.innerHTML = this.reactionButtonsHtml(card);
+            ToastManager.show('반응을 남기지 못했어요. 잠시 뒤 다시 눌러 주세요', 'error');
+        }
     },
 
     scaleCardForMobile() {

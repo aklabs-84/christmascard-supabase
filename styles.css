@@ -1520,3 +1520,11 @@ input[type="color"] {
 .gift-msg { background: #fff8e1; border: 2px dashed #ffb347; border-radius: 12px; padding: 1rem; color: #222; font-size: 1.05rem; line-height: 1.7; white-space: pre-wrap; word-break: break-all; }
 .gift-again { color: #777; font-size: 0.85rem; margin-top: 0.8rem; }
 @media (max-width: 640px) { .goal-wrap { flex-wrap: wrap; } .goal-track { flex: 1 1 100px; } }
+
+/* ---- 반응 버튼 ---- */
+.reaction-bar { display: flex; justify-content: center; gap: 0.6rem; margin-top: 1rem; flex-wrap: wrap; }
+.reaction-btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; border-radius: 10px; border: 2px solid #e5d9c3; background: #fff; color: #333; font-size: 1rem; cursor: pointer; transition: transform 0.15s, border-color 0.15s, background 0.15s; }
+.reaction-btn:hover { transform: translateY(-2px); border-color: #ffb347; }
+.reaction-btn.on { background: #fff3d6; border-color: #ff9f1c; }
+.reaction-emoji { font-size: 1.3rem; line-height: 1; }
+.reaction-count { font-weight: 800; min-width: 1ch; }
