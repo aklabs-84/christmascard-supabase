@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="크리스마스 트리를 중심으로 여러 사람이 카드를 만들고 공유할 수 있는 인터랙티브 웹 애플리케이션">
-    <title>Christmas Tree Card - 크리스마스 트리 카드</title>
+    <title>크리스마스 메시지 트리</title>
 
     <!-- External CSS Libraries -->
     <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
@@ -44,7 +44,7 @@
         <header class="main-header">
             <div class="header-content">
                 <div class="header-title">
-                    <h1>🎄 Christmas Tree Card 🎄</h1>
+                    <h1>🎄 크리스마스 메시지 트리 🎄</h1>
                     <p>메시지를 적으면 바로 트리에 달려요. 오브제를 눌러 크게 보세요!</p>
                 </div>
                 <div class="header-actions">
@@ -55,7 +55,7 @@
                         <i class="fas fa-folder"></i> 내 메시지 찾기
                     </button>
                     <button class="btn btn-secondary" onclick="app.randomizeAllPositions()">
-                        <i class="fas fa-random"></i> 위치 랜덤 변경
+                        <i class="fas fa-random"></i> 내 화면에서 섞기
                     </button>
                 </div>
             </div>
@@ -80,7 +80,7 @@
             </div>
 
             <div class="card-list-panel" id="card-list-panel">
-                <h3>🎁 카드 목록</h3>
+                <h3>🎁 메시지 목록</h3>
                 <div class="card-list-content" id="card-list-content">
                     <p class="empty-message">아직 작성된 카드가 없습니다</p>
                 </div>
@@ -99,14 +99,14 @@
 
         <!-- Mobile Card List Toggle Button -->
         <button class="mobile-card-toggle" id="mobile-card-toggle" onclick="app.toggleMobileCardList()">
-            <i class="fas fa-list"></i> 카드 목록
+            <i class="fas fa-list"></i> 메시지 목록
             <span class="badge" id="mobile-card-count">0</span>
         </button>
 
         <!-- Mobile Card List Overlay -->
         <div class="mobile-card-overlay" id="mobile-card-overlay">
             <div class="mobile-card-header">
-                <h3>🎁 카드 목록</h3>
+                <h3>🎁 메시지 목록</h3>
                 <button class="mobile-card-close" onclick="app.toggleMobileCardList()">
                     <i class="fas fa-times"></i>
                 </button>
@@ -127,6 +127,22 @@
     </div>
 
     <!-- 메시지 달기 / 수정 창 -->
+    <!-- 앱 안 팝업창 (확인/비밀번호 입력) -->
+    <div class="modal" id="dialog-modal" style="z-index:1100;">
+        <div class="modal-content dialog-box" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+            <h2 id="dialog-title"></h2>
+            <p id="dialog-message"></p>
+            <div id="dialog-input-wrap" class="hidden">
+                <input id="dialog-input" type="password" autocomplete="off">
+                <p id="dialog-error" role="alert"></p>
+            </div>
+            <div class="dialog-actions">
+                <button type="button" id="dialog-cancel" class="btn btn-secondary">취소</button>
+                <button type="button" id="dialog-ok" class="btn btn-primary">확인</button>
+            </div>
+        </div>
+    </div>
+
     <div class="modal" id="message-modal">
         <div class="modal-content" style="max-width: 460px;">
             <button class="modal-close" onclick="app.closeCardEditor()" aria-label="닫기">

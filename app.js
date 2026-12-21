@@ -88,6 +88,69 @@ const Utils = {
 // ========================================
 // Toast Notification System
 // ========================================
+
+// 앱 안에서 뜨는 팝업창 (브라우저 기본 alert/confirm/prompt 대신)
+const Dialog = {
+    // opts: {title, message, confirmText, cancelText, danger, input:{placeholder,type,maxlength}, onSubmit(value)->에러문구|null}
+    // 돌려주는 값: 확인하면 true, 취소하면 false
+    open(opts) {
+        const modal = document.getElementById('dialog-modal');
+        if (!modal) return Promise.resolve(false);
+        const $ = (id) => document.getElementById(id);
+        const okBtn = $('dialog-ok'), cancelBtn = $('dialog-cancel');
+        const inputWrap = $('dialog-input-wrap'), input = $('dialog-input'), err = $('dialog-error');
+        const prevFocus = document.activeElement;
+
+        $('dialog-title').textContent = opts.title || '';
+        $('dialog-message').textContent = opts.message || '';
+        okBtn.textContent = opts.confirmText || '확인';
+        cancelBtn.textContent = opts.cancelText || '취소';
+        okBtn.className = 'btn ' + (opts.danger ? 'btn-danger' : 'btn-primary');
+        err.textContent = '';
+        if (opts.input) {
+            inputWrap.classList.remove('hidden');
+            input.type = opts.input.type || 'text';
+            input.placeholder = opts.input.placeholder || '';
+            input.maxLength = opts.input.maxlength || 50;
+            input.value = '';
+        } else {
+            inputWrap.classList.add('hidden');
+        }
+        modal.classList.add('active');
+        setTimeout(() => (opts.input ? input : okBtn).focus(), 30);
+
+        return new Promise((resolve) => {
+            let busy = false;
+            const close = (result) => {
+                modal.classList.remove('active');
+                okBtn.onclick = cancelBtn.onclick = modal.onclick = null;
+                document.removeEventListener('keydown', onKey, true);
+                if (prevFocus && prevFocus.focus) prevFocus.focus();
+                resolve(result);
+            };
+            const submit = async () => {
+                if (busy) return;
+                if (opts.onSubmit) {
+                    busy = true; okBtn.disabled = true; err.textContent = '';
+                    const msg = await opts.onSubmit(opts.input ? input.value : '');
+                    busy = false; okBtn.disabled = false;
+                    if (msg) { err.textContent = msg; if (opts.input) { input.select(); input.focus(); } return; }
+                }
+                close(true);
+            };
+            const onKey = (e) => {
+                if (e.key === 'Escape') { e.stopPropagation(); if (!busy) close(false); }
+                else if (e.key === 'Enter' && opts.input && document.activeElement === input) { e.preventDefault(); submit(); }
+            };
+            document.addEventListener('keydown', onKey, true);
+            okBtn.onclick = submit;
+            cancelBtn.onclick = () => { if (!busy) close(false); };
+            modal.onclick = (e) => { if (e.target === modal && !busy) close(false); };
+        });
+    },
+    confirm(opts) { return this.open(opts); }
+};
+
 class ToastManager {
     static show(message, type = 'info') {
         const container = document.getElementById('toast-container');
@@ -151,7 +214,8 @@ class SupabaseHandler {
             positionY: r.position_y,
             cardType: r.card_type,
             url: r.url,
-            createdAt: r.created_at
+            createdAt: r.created_at,
+            preview: r.preview || ''
         };
     }
 
@@ -915,9 +979,6 @@ const app = {
             return;
         }
 
-        const confirmRandomize = window.confirm('모든 오브제의 위치를 랜덤하게 변경하시겠습니까?');
-        if (!confirmRandomize) return;
-
         try {
             LoadingManager.show('위치 변경 중...');
 
@@ -940,7 +1001,7 @@ const app = {
             // 오브제 다시 렌더링
             this.renderOrnaments();
 
-            ToastManager.show('모든 오브제 위치가 변경되었습니다! 🎄', 'success');
+            ToastManager.show('내 화면에서 오브제를 섞었어요 (새로고침하면 원래대로)', 'success');
         } catch (error) {
             console.error('Error randomizing positions:', error);
             ToastManager.show('위치 변경에 실패했습니다', 'error');
@@ -1237,17 +1298,17 @@ const app = {
         const cardListHTML = pageCards.map(card => {
             const icon = CONFIG.ORNAMENT_TYPES[card.ornamentType] || '🎁';
             // 카드 제목: 작성자 이름을 기본으로 사용하고, 일반 카드면 첫 텍스트가 있으면 사용
-            const title = Utils.esc(card.authorName) + '님의 메시지';
+            const title = Utils.esc(card.authorName) + '님';
 
             return `
                 <div class="card-list-item" data-card-id="${card.id}">
                     <div class="card-list-item-title" onclick="app.highlightOrnament('${card.id}')">
                         ${icon} ${title}
                     </div>
-                    <div class="card-list-item-author">작성자: ${Utils.esc(card.authorName)}</div>
+                    <div class="card-list-item-preview">${card.preview ? Utils.esc(card.preview) : ''}</div>
                     <div class="card-list-item-buttons">
                         <button class="card-list-item-btn" onclick="app.openCardFromList('${card.id}')">
-                            카드 보기
+                            읽기
                         </button>
                         <button class="card-list-item-btn btn-location" onclick="app.findOrnamentLocation('${card.id}')">
                             위치 찾기
@@ -1317,10 +1378,8 @@ const app = {
         }
 
         if (card.cardType === 'url' && card.url) {
-            const confirmOpen = window.confirm('링크로 이동하시겠습니까?\n' + card.url);
-            if (confirmOpen) {
-                window.open(card.url, '_blank');
-            }
+            Dialog.confirm({ title: '링크로 이동할까요?', message: card.url, confirmText: '이동' })
+                .then((ok) => { if (ok) window.open(card.url, '_blank', 'noopener'); });
         } else {
             this.openCardDetail(cardId);
         }
@@ -1748,7 +1807,7 @@ const app = {
                 e.stopPropagation();
 
                 const stickerId = btn.dataset.stickerId;
-                if (confirm('이 스티커를 삭제하시겠습니까?')) {
+                if (await Dialog.confirm({ title: '이 스티커를 지울까요?', confirmText: '삭제', danger: true })) {
                     this.stickerManager.deleteCustomSticker(stickerId);
                     ToastManager.show('스티커가 삭제되었습니다', 'success');
 
@@ -2864,45 +2923,36 @@ const app = {
             return;
         }
 
-        const confirmDelete = window.confirm('이 카드를 삭제하시겠습니까?');
-        if (!confirmDelete) return;
-
-        const password = window.prompt('카드 비밀번호를 입력해주세요');
-        if (password === null || password.trim() === '') {
-            ToastManager.show('비밀번호가 입력되지 않았습니다', 'warning');
-            return;
-        }
-
-        LoadingManager.show('카드를 삭제하는 중...');
-        try {
-            const status = await this.sheetsHandler.deleteCard(this.currentCard.id, password.trim());
-            if (status === 'locked') {
-                ToastManager.show('비밀번호를 여러 번 틀려 10분 동안 잠겼습니다', 'error');
-                return;
+        const card = this.currentCard;
+        let alreadyGone = false;
+        const ok = await Dialog.open({
+            title: '이 메시지를 지울까요?',
+            message: '지우면 되돌릴 수 없어요. 메시지를 달 때 정한 비밀번호를 입력해 주세요.',
+            input: { type: 'password', placeholder: '비밀번호' },
+            confirmText: '삭제',
+            danger: true,
+            onSubmit: async (pw) => {
+                if (!pw.trim()) return '비밀번호를 입력해 주세요';
+                try {
+                    const status = await this.sheetsHandler.deleteCard(card.id, pw.trim());
+                    if (status === 'locked') return '비밀번호를 여러 번 틀려 10분 동안 잠겼어요';
+                    if (status === 'notfound') { alreadyGone = true; return null; }
+                    if (status !== 'ok') return '비밀번호가 맞지 않아요';
+                    return null;
+                } catch (error) {
+                    console.error('Error deleting card:', error);
+                    return '삭제 중 오류가 났어요. 잠시 후 다시 시도해 주세요';
+                }
             }
-            if (status === 'notfound') {
-                ToastManager.show('이미 삭제된 카드입니다', 'warning');
-                await this.loadCards();
-                this.closeCardDetail();
-                return;
-            }
-            if (status !== 'ok') {
-                ToastManager.show('비밀번호가 일치하지 않습니다', 'error');
-                return;
-            }
+        });
+        if (!ok) return;
 
-            this.cards = this.cards.filter(card => card.id !== this.currentCard.id);
-            this.currentCard = null;
-            this.renderOrnaments();
-            this.renderCardList();
-            this.closeCardDetail();
-            ToastManager.show('카드가 삭제되었습니다', 'success');
-        } catch (error) {
-            console.error('Error deleting card:', error);
-            ToastManager.show('카드 삭제 중 오류가 발생했습니다', 'error');
-        } finally {
-            LoadingManager.hide();
-        }
+        this.cards = this.cards.filter(c => c.id !== card.id);
+        this.currentCard = null;
+        this.renderOrnaments();
+        this.renderCardList();
+        this.closeCardDetail();
+        ToastManager.show(alreadyGone ? '이미 삭제된 메시지예요' : '메시지를 삭제했어요', alreadyGone ? 'warning' : 'success');
     },
 
     async shareCard() {
